@@ -32,8 +32,8 @@ CONFIG +=                                                                       
 # Application Configuration                                                                     #
 #-----------------------------------------------------------------------------------------------#
 MAJOR       = 1
-MINOR       = 0
-SUFFIX      = git
+MINOR       = 1
+SUFFIX      = 
 
 SHORTHASH   = $$system("git rev-parse --short=7 HEAD")
 LASTTAG     = "release_"$$MAJOR"."$$MINOR
