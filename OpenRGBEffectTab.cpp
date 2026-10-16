@@ -426,8 +426,10 @@ void OpenRGBEffectTab::LoadEffect(json effect_settings)
 
     LOG_VERBOSE("[OpenRGBEffectsPlugin] Effect %s: Applying basic settings", name.c_str());
 
+    bool auto_start = effect_settings["AutoStart"];
+
     effect->SetFPS(effect_settings["FPS"]);
-    effect->SetAutoStart(effect_settings["AutoStart"]);
+    effect->SetAutoStart(false);
     effect->SetUserColors(colors);
     effect->SetSpeed(effect_settings["Speed"]);
     effect->SetSlider2Val(effect_settings["Slider2Val"]);
@@ -489,6 +491,12 @@ void OpenRGBEffectTab::LoadEffect(json effect_settings)
         EffectManager::Get()->Assign(saved_zones, effect);
         EffectManager::Get()->SetUnresolvedZones(effect, unresolved_zones);
         ui->device_list->ApplySelection(saved_zones);
+    }
+
+    if(auto_start)
+    {
+        effect->SetAutoStart(true);
+        dynamic_cast<OpenRGBEffectPage*>(ui->EffectTabs->widget(ui->EffectTabs->count() - 1))->StartEffect();
     }
 }
 
