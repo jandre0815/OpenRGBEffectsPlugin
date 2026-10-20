@@ -406,17 +406,17 @@ void OpenRGBEffectsPlugin::UpdateControllers()
     }
 
     /*-----------------------------------------------------*\
+    | Remap effect assignments onto the new zones. This     |
+    | must run before the device list is rebuilt so that    |
+    | saved brightness/reverse are restored onto the new    |
+    | zones before DeviceListItem reads them.               |
+    \*-----------------------------------------------------*/
+    EffectManager::Get()->RemapAssignedZones(controller_zones);
+
+    /*-----------------------------------------------------*\
     | Update the device list UI                             |
     \*-----------------------------------------------------*/
     ui->UpdateDeviceList();
-
-    /*-----------------------------------------------------*\
-    | Remap effect assignments onto the new zones. Must     |
-    | complete before this function returns; the old        |
-    | controllers are deleted once the update callback      |
-    | returns                                               |
-    \*-----------------------------------------------------*/
-    EffectManager::Get()->RemapAssignedZones(controller_zones);
 
     /*-----------------------------------------------------*\
     | Sync the device list selection for the visible        |

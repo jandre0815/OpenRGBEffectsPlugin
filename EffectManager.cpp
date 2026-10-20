@@ -139,15 +139,32 @@ void EffectManager::RemapAssignedZones(const std::vector<ControllerZone*>& new_z
         \*-------------------------------------------------*/
         for(ControllerZone* old_zone : effect_zones_iterator->second)
         {
+            std::vector<ControllerZone*>::const_iterator matching_new_zone = std::find(new_zones.begin(), new_zones.end(), old_zone);
+
             /*---------------------------------------------*\
             | Zone is already in the new list               |
             \*---------------------------------------------*/
-            if(std::find(new_zones.begin(), new_zones.end(), old_zone) != new_zones.end())
+            if(matching_new_zone != new_zones.end())
             {
-                if(claimed.find(old_zone) == claimed.end())
+                ControllerZone* new_zone = *matching_new_zone;
+
+                if(claimed.find(new_zone) == claimed.end())
                 {
-                    claimed.insert(old_zone);
-                    remapped_zones.push_back(old_zone);
+                    /*-------------------------------------*\
+                    | The saved zone matches a zone that    |
+                    | still exists in the new list. Restore |
+                    | its saved brightness/reverse onto the |
+                    | matching new zone so the device list  |
+                    | and effect keep the user's settings   |
+                    | across a controller-list refresh.     |
+                    \*-------------------------------------*/
+                    nlohmann::json zone_json = old_zone->to_json();
+
+                    new_zone->reverse           = zone_json.contains("reverse")         ? (bool)zone_json["reverse"]           : false;
+                    new_zone->self_brightness   = zone_json.contains("self_brightness") ? (unsigned int)zone_json["self_brightness"] : 100;
+
+                    claimed.insert(new_zone);
+                    remapped_zones.push_back(new_zone);
                 }
 
                 continue;
