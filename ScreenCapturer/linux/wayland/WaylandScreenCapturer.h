@@ -24,6 +24,7 @@ public:
     void Start() override;
     void Stop() override;
     void SetScreen(int) override;
+    void SetDownsampleSize(unsigned int width, unsigned int height) override;
 
 private:
     DBusScreenCastManager *dbus_manager = nullptr;

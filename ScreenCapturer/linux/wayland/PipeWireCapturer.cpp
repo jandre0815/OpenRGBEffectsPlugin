@@ -8,7 +8,7 @@
 \*---------------------------------------------------------*/
 
 #include "PipeWireCapturer.h"
-#include <QDebug>
+#include "OpenRGBEffectsPlugin.h"
 #include <unistd.h>
 #include <cstring>
 #include "SpaPodUtils.h"
@@ -18,8 +18,7 @@
 PipeWireCapturer::PipeWireCapturer(QObject* parent) : QObject(parent)
 {
     pw_init(NULL,NULL);
-    qDebug() << "Compiled with libpipewire " << pw_get_headers_version();
-    qDebug() << "Linked with libpipewire " << pw_get_library_version();
+    LOG_VERBOSE("[PipeWireCapturer] Compiled with libpipewire %s, linked with libpipewire %s", pw_get_headers_version(), pw_get_library_version());
 }
 
 PipeWireCapturer::~PipeWireCapturer()
@@ -27,20 +26,24 @@ PipeWireCapturer::~PipeWireCapturer()
     StopStream();
 }
 
+void PipeWireCapturer::SetDownsampleSize(unsigned int width, unsigned int height)
+{
+    this->downsample_width = width;
+    this->downsample_height = height;
+}
+
 void PipeWireCapturer::OnCoreError(void* /*data*/, uint32_t /*id*/, int /*seq*/, int /*res*/, const char* message)
 {
-    qDebug() << "OnCoreError " << message;
+    LOG_ERROR("[PipeWireCapturer] OnCoreError: %s", message);
 }
 
 void PipeWireCapturer::OnStreamStateChanged(void* /*data*/, pw_stream_state old_state, pw_stream_state state, const char* /*error_message*/)
 {
-    qDebug() << "stream state changed from " << old_state << " to " << state;
+    LOG_VERBOSE("[PipeWireCapturer] Stream state changed from %d to %d", old_state, state);
 }
 
 void PipeWireCapturer::OnStreamParamChanged(void* data, uint32_t id, const struct spa_pod* format) {
     PipeWireCapturer* _this = static_cast<PipeWireCapturer*>(data);
-
-    qDebug() << "PipeWire stream format changed.";
 
     if(!format || id != SPA_PARAM_Format)
     {
@@ -49,9 +52,7 @@ void PipeWireCapturer::OnStreamParamChanged(void* data, uint32_t id, const struc
 
     spa_format_video_raw_parse(format, &_this->video_format);
 
-    qDebug() << "Format " << _this->video_format.format;
-    qDebug() << "Width " << _this->video_format.size.width;
-    qDebug() << "Height " << _this->video_format.size.height;
+    LOG_VERBOSE("[PipeWireCapturer] Stream format changed: %ux%u (format: %u)", _this->video_format.size.width, _this->video_format.size.height, _this->video_format.format);
 }
 
 // static
@@ -93,11 +94,24 @@ void PipeWireCapturer::HandleBuffer(pw_buffer* buffer)
 
     if(spa_buffer->datas[0].chunk->size == 0)
     {
-        qDebug() << "Failed to get video stream: Zero size.";
+        LOG_ERROR("[PipeWireCapturer] Failed to get video stream: Zero size.");
         return;
     }
 
-    if(spa_buffer->datas[0].type == SPA_DATA_MemFd)
+    std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
+    int target_fps = (framerate > 0 && framerate <= 60) ? framerate : 30;
+    long long elapsed_ms = std::chrono::duration_cast<std::chrono::milliseconds>(now - last_frame_time).count();
+    if(last_frame_time.time_since_epoch().count() > 0 && elapsed_ms < (1000 / target_fps))
+    {
+        return;
+    }
+    last_frame_time = now;
+
+    if(spa_buffer->datas[0].data != nullptr)
+    {
+        src = static_cast<uint8_t*>(spa_buffer->datas[0].data) + spa_buffer->datas[0].mapoffset;
+    }
+    else if(spa_buffer->datas[0].type == SPA_DATA_MemFd)
     {
         map.initialize(static_cast<uint8_t*>(
                            mmap(nullptr,
@@ -108,7 +122,7 @@ void PipeWireCapturer::HandleBuffer(pw_buffer* buffer)
 
         if(!map)
         {
-            qDebug() << "Failed to mmap the memory: " << std::strerror(errno);
+            LOG_ERROR("[PipeWireCapturer] Failed to mmap the memory: %s", std::strerror(errno));
             return;
         }
 
@@ -123,17 +137,51 @@ void PipeWireCapturer::HandleBuffer(pw_buffer* buffer)
     unsigned int height = video_format.size.height;
     unsigned int width = video_format.size.width;
 
-    QImage img(src, width, height, QImage::Format_RGBA8888);
+    if(width == 0 || height == 0)
+    {
+        return;
+    }
+
+    int stride = spa_buffer->datas[0].chunk->stride;
+    if(stride <= 0)
+    {
+        stride = width * 4;
+    }
+
+    QImage img(src, width, height, stride, QImage::Format_RGBA8888);
+
+    QImage processed;
+    unsigned int ds_w = (downsample_width > 0) ? downsample_width : 0;
+    unsigned int ds_h = (downsample_height > 0) ? downsample_height : 0;
+
+    if(ds_w == 0 || ds_h == 0)
+    {
+        QSize defaultTarget = QSize(width, height).scaled(160, 160, Qt::KeepAspectRatio);
+        ds_w = defaultTarget.width();
+        ds_h = defaultTarget.height();
+    }
+
+    if(width > ds_w || height > ds_h)
+    {
+        QSize targetSize = QSize(width, height).scaled(ds_w, ds_h, Qt::KeepAspectRatio);
+        processed = img.scaled(targetSize, Qt::IgnoreAspectRatio, Qt::FastTransformation);
+    }
+    else
+    {
+        processed = img.copy();
+    }
 
     switch(video_format.format){
 
     case SPA_VIDEO_FORMAT_BGRA :
     case SPA_VIDEO_FORMAT_BGRx :
-        emit NewImage(std::move(img).rgbSwapped());
+        emit NewImage(std::move(processed).rgbSwapped());
         break;
 
+    case SPA_VIDEO_FORMAT_RGBA :
+    case SPA_VIDEO_FORMAT_RGBx :
     default:
-        emit NewImage(img.copy());
+        emit NewImage(std::move(processed));
         break;
     }
 }
@@ -141,7 +189,7 @@ void PipeWireCapturer::HandleBuffer(pw_buffer* buffer)
 pw_stream* PipeWireCapturer::CreateReceivingStream()
 {
     pw_properties* reuseProps = pw_properties_new_string("pipewire.client.reuse=1");
-    auto stream = pw_stream_new(core, "webrtc-consume-stream", reuseProps);
+    pw_stream* stream = pw_stream_new(core, "webrtc-consume-stream", reuseProps);
     uint8_t buffer[2048] = {};
 
     spa_pod_builder builder = spa_pod_builder{buffer, sizeof(buffer), 0, 0, 0, 0, 0, 0};
@@ -155,15 +203,16 @@ pw_stream* PipeWireCapturer::CreateReceivingStream()
     if(pw_stream_connect(stream, PW_DIRECTION_INPUT, node_id,
                           (pw_stream_flags)(PW_STREAM_FLAG_AUTOCONNECT | PW_STREAM_FLAG_MAP_BUFFERS), params.data(), params.size()) != 0)
     {
-        qDebug() << "Could not connect receiving stream.";
+        LOG_ERROR("[PipeWireCapturer] Could not connect receiving stream.");
         return nullptr;
     }
 
     return stream;
 }
+
 void PipeWireCapturer::StartStream(quint32 id, int fd, unsigned int width, unsigned int height, unsigned int framerate)
 {
-    qDebug() << "PipeWireCapturer::StartStream";
+    LOG_VERBOSE("[PipeWireCapturer] StartStream (node_id=%u, fd=%d, %ux%u @ %u fps)", id, fd, width, height, framerate);
 
     this->width = width;
     this->height = height;
@@ -179,7 +228,7 @@ void PipeWireCapturer::StartStream(quint32 id, int fd, unsigned int width, unsig
 
     if(!context)
     {
-        qDebug() << "Failed to create PipeWire context";
+        LOG_ERROR("[PipeWireCapturer] Failed to create PipeWire context");
         return;
     }
 
@@ -187,7 +236,7 @@ void PipeWireCapturer::StartStream(quint32 id, int fd, unsigned int width, unsig
 
     if(!core)
     {
-        qDebug() << "Failed to connect PipeWire context";
+        LOG_ERROR("[PipeWireCapturer] Failed to connect PipeWire context");
         return;
     }
 
@@ -204,70 +253,58 @@ void PipeWireCapturer::StartStream(quint32 id, int fd, unsigned int width, unsig
 
     if(!stream)
     {
-        qDebug() << "Failed to create PipeWire stream";
+        LOG_ERROR("[PipeWireCapturer] Failed to create PipeWire stream");
         return;
     }
 
     if(pw_thread_loop_start(main_loop) < 0)
     {
-        qDebug()  << "Failed to start main PipeWire loop";
+        LOG_ERROR("[PipeWireCapturer] Failed to start main PipeWire loop");
         return;
     }
 
     pw_thread_loop_unlock(main_loop);
 
-    qDebug() << "main loop unlocked";
-
+    LOG_VERBOSE("[PipeWireCapturer] Main loop unlocked");
 }
 
 void PipeWireCapturer::StopStream()
 {
+    LOG_VERBOSE("[PipeWireCapturer] Stopping PipeWire stream");
+
     if(main_loop)
     {
-        qDebug() << "pw_thread_loop_stop";
         pw_thread_loop_wait(main_loop);
         pw_thread_loop_stop(main_loop);        
     }
 
     if(stream)
     {
-        qDebug() << "pw_stream_disconnect";
-
         pw_stream_disconnect(stream);
-        qDebug() << "pw_stream_destroy";
-
         pw_stream_destroy(stream);
         stream = nullptr;
     }
 
     if(core)
     {
-        qDebug() << "pw_core_disconnect";
-
         pw_core_disconnect(core);
         core = nullptr;
     }
 
     if(context)
     {
-        qDebug() << "pw_context_destroy";
-
         pw_context_destroy(context);
         context = nullptr;
     }
 
     if(main_loop)
     {
-        qDebug() << "pw_thread_loop_destroy";
-
         pw_thread_loop_destroy(main_loop);
         main_loop = nullptr;
     }
 
     if(fd > 0)
     {
-        qDebug() << "close(fd)";
-
         close(fd);
         fd = -1;
     }

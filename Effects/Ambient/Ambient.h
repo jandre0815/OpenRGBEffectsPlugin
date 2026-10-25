@@ -58,6 +58,8 @@ private slots:
     void on_smoothness_valueChanged(int);
     void on_framerate_valueChanged(int);
     void on_crop_stream_stateChanged(int);
+    void on_downsample_width_valueChanged(int);
+    void on_downsample_height_valueChanged(int);
 
 private:
     Ui::Ambient *ui;
@@ -77,6 +79,9 @@ private:
     unsigned int height = 1;
     unsigned int smoothness = 80;
     unsigned int framerate = 60;
+    unsigned int downsample_width = 160;
+    unsigned int downsample_height = 90;
+    bool custom_downsample_set = false;
     bool crop_stream = false;
     QString restore_token;
 

@@ -71,3 +71,11 @@ void WaylandScreenCapturer::SetScreen(int)
 {
     // not supported
 }
+
+void WaylandScreenCapturer::SetDownsampleSize(unsigned int width, unsigned int height)
+{
+    if(capturer)
+    {
+        capturer->SetDownsampleSize(width, height);
+    }
+}

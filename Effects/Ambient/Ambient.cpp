@@ -56,7 +56,17 @@ Ambient::Ambient(QWidget *parent) :
         capturer = new QtScreenCapturer();
     }
 
-    ui->framerate->setValue(OpenRGBEffectSettings::globalSettings.fpscapture);
+    int initial_fps = OpenRGBEffectSettings::globalSettings.fpscapture;
+    if(initial_fps <= 0 || initial_fps > 60)
+    {
+        initial_fps = 30;
+    }
+    ui->framerate->setValue(initial_fps);
+    capturer->SetFrameRate(initial_fps);
+
+    ui->downsample_width->setValue(downsample_width);
+    ui->downsample_height->setValue(downsample_height);
+    capturer->SetDownsampleSize(downsample_width, downsample_height);
 
     rectangle_selector_overlay = new RectangleSelectorOverlay(this);
 
@@ -74,18 +84,47 @@ Ambient::Ambient(QWidget *parent) :
         ui->screen->addItem(screen->name());
     }
 
-    connect(capturer, &ScreenCapturer::OnImage, [&](const QImage& img){
+    connect(capturer, &ScreenCapturer::OnImage, [this](const QImage& img){
         if(!img.isNull())
         {
+            if(!custom_downsample_set && img.width() > 0 && img.height() > 0)
+            {
+                custom_downsample_set = true;
+                QSize targetSize = QSize(img.width(), img.height()).scaled(160, 160, Qt::KeepAspectRatio);
+                downsample_width = targetSize.width();
+                downsample_height = targetSize.height();
+                QMetaObject::invokeMethod(this, [this]()
+                {
+                    ui->downsample_width->setValue(downsample_width);
+                    ui->downsample_height->setValue(downsample_height);
+                }, Qt::QueuedConnection);
+                capturer->SetDownsampleSize(downsample_width, downsample_height);
+            }
+
             lock.lock();
 
             if(crop_stream)
             {
-                image = img.copy(QRect(left,top,width,height));
+                QImage cropped = img.copy(QRect(left,top,width,height));
+                if(cropped.width() > (int)downsample_width || cropped.height() > (int)downsample_height)
+                {
+                    image = cropped.scaled(downsample_width, downsample_height, Qt::KeepAspectRatio, Qt::FastTransformation);
+                }
+                else
+                {
+                    image = std::move(cropped);
+                }
             }
             else
             {
-                image = img.copy();
+                if(img.width() > (int)downsample_width || img.height() > (int)downsample_height)
+                {
+                    image = img.scaled(downsample_width, downsample_height, Qt::KeepAspectRatio, Qt::FastTransformation);
+                }
+                else
+                {
+                    image = img;
+                }
             }
 
             lock.unlock();
@@ -267,6 +306,16 @@ void Ambient::LoadCustomSettings(json settings)
     if(settings.contains("smoothness"))     ui->smoothness->setValue(settings["smoothness"]);
     if(settings.contains("framerate"))      ui->framerate->setValue(settings["framerate"]);
     if(settings.contains("crop_stream"))    ui->crop_stream->setChecked(settings["crop_stream"]);
+    if(settings.contains("downsample_width"))
+    {
+        ui->downsample_width->setValue(settings["downsample_width"]);
+        custom_downsample_set = true;
+    }
+    if(settings.contains("downsample_height"))
+    {
+        ui->downsample_height->setValue(settings["downsample_height"]);
+        custom_downsample_set = true;
+    }
 
     if(settings.contains("restore_token"))
     {
@@ -279,16 +328,18 @@ json Ambient::SaveCustomSettings()
 {
     json settings;
 
-    settings["left"]            = left;
-    settings["top"]             = top;
-    settings["height"]          = height;
-    settings["width"]           = width;
-    settings["mode"]            = mode;
-    settings["screen_index"]    = screen_index;
-    settings["smoothness"]      = smoothness;
-    settings["framerate"]       = framerate;
-    settings["restore_token"]   = restore_token.toStdString();
-    settings["crop_stream"]     = crop_stream;
+    settings["left"]              = left;
+    settings["top"]               = top;
+    settings["height"]            = height;
+    settings["width"]             = width;
+    settings["mode"]              = mode;
+    settings["screen_index"]      = screen_index;
+    settings["smoothness"]        = smoothness;
+    settings["framerate"]         = framerate;
+    settings["downsample_width"]  = downsample_width;
+    settings["downsample_height"] = downsample_height;
+    settings["restore_token"]     = restore_token.toStdString();
+    settings["crop_stream"]       = crop_stream;
 
     return settings;
 }
@@ -349,4 +400,18 @@ void Ambient::on_crop_stream_stateChanged(int value)
 {
     crop_stream = value;
     ui->crop_frame->setVisible(value);
+}
+
+void Ambient::on_downsample_width_valueChanged(int value)
+{
+    downsample_width = value;
+    custom_downsample_set = true;
+    capturer->SetDownsampleSize(downsample_width, downsample_height);
+}
+
+void Ambient::on_downsample_height_valueChanged(int value)
+{
+    downsample_height = value;
+    custom_downsample_set = true;
+    capturer->SetDownsampleSize(downsample_width, downsample_height);
 }

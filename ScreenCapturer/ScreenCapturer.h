@@ -28,6 +28,7 @@ public:
     ~ScreenCapturer() {};
 
     void SetFrameRate(unsigned int value) {framerate = value;};
+    virtual void SetDownsampleSize(unsigned int width, unsigned int height) { (void)width; (void)height; };
 
     virtual void Init(const QString& restore_token = "", bool auto_start = false) { (void)restore_token; (void)auto_start; };
     virtual void SetToken(const QString& restore_token = "") { (void)restore_token; };

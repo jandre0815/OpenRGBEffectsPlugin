@@ -15,6 +15,7 @@
 #include <pipewire/pipewire.h>
 #include <spa/param/video/format-utils.h>
 #include <sys/mman.h>
+#include <chrono>
 
 class PipeWireCapturer : public QObject
 {
@@ -26,6 +27,7 @@ public:
 
     void StartStream(quint32 id, int fd, unsigned int width, unsigned int height, unsigned int framerate);
     void StopStream();
+    void SetDownsampleSize(unsigned int width, unsigned int height);
 
 signals:
     void NewImage(const QImage&);
@@ -45,6 +47,9 @@ private:
     unsigned int width;
     unsigned int height;
     unsigned int framerate;
+    unsigned int downsample_width = 0;
+    unsigned int downsample_height = 0;
+    std::chrono::steady_clock::time_point last_frame_time = {};
 
     pw_stream* CreateReceivingStream();
     void HandleBuffer(pw_buffer* buffer);
