@@ -220,7 +220,7 @@ void Ambient::StepEffect(std::vector<ControllerZone*> controller_zones)
 
         for(ControllerZone* controller_zone : controller_zones)
         {
-            RGBColor previous_color = controller_zone->controller->GetColor(0);
+            RGBColor previous_color = controller_zone->GetLED(0);
             RGBColor smoothed = Smooth(previous_color, color);
             controller_zone->SetAllZoneLEDs(smoothed, Brightness, Temperature, Tint);
         }
@@ -247,7 +247,7 @@ void Ambient::StepEffect(std::vector<ControllerZone*> controller_zones)
                 for(unsigned int i = 0; i < width; i++)
                 {
                     QColor color = scaled.pixelColor(reverse ? leds_count - i - 1 : i, 0);
-                    RGBColor previous_color = controller_zone->controller->GetColor(i);
+                    RGBColor previous_color = controller_zone->GetLED(i);
 
                     controller_zone->SetLED(i, Smooth(previous_color, ColorUtils::fromQColor(color)), Brightness, Temperature, Tint);
                 }
@@ -270,7 +270,13 @@ void Ambient::StepEffect(std::vector<ControllerZone*> controller_zones)
                         QColor color = scaled.pixelColor(reverse ? width - w - 1: w, h);
 
                         unsigned int led_num = map[h * width + w];
-                        RGBColor previous_color = controller_zone->controller->GetColor(led_num);
+
+                        if(led_num == 0xFFFFFFFF)
+                        {
+                            continue;
+                        }
+
+                        RGBColor previous_color = controller_zone->GetLED(led_num);
 
                         controller_zone->SetLED(led_num, Smooth(previous_color, ColorUtils::fromQColor(color)), Brightness, Temperature, Tint);
                     }
