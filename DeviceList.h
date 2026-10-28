@@ -32,6 +32,7 @@ public:
     void DisableControls();
     void EnableControls();
 
+    void                            ApplyBrightnessAndReverse(std::vector<ControllerZone*>);
     void                            ApplySelection(std::vector<ControllerZone*>);
     std::vector<ControllerZone*>    GetSelection();
     bool                            GetSelectAll();

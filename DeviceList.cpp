@@ -221,6 +221,14 @@ void DeviceList::SetSelectAll(bool selectall)
     emit SelectionChanged();
 }
 
+void DeviceList::ApplyBrightnessAndReverse(std::vector<ControllerZone*> selection)
+{
+    for(DeviceListItem* item: device_items)
+    {
+        item->ApplyBrightnessAndReverse(selection);
+    }
+}
+
 void DeviceList::ApplySelection(std::vector<ControllerZone*> selection)
 {
     for(DeviceListItem* item: device_items)

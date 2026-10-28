@@ -483,6 +483,19 @@ void OpenRGBEffectTab::LoadEffect(json effect_settings)
     if(effect_settings.contains("SelectAll") && (effect_settings["SelectAll"] == true))
     {
         ui->device_list->SetSelectAll(true);
+
+        /*-------------------------------------------------*\
+        | Apply stored brightness/direction values to the   |
+        | device list UI without changing the selection     |
+        \*-------------------------------------------------*/
+        ui->device_list->ApplyBrightnessAndReverse(saved_zones);
+
+        /*-------------------------------------------------*\
+        | Retain any unresolved zone descriptors so their   |
+        | stored brightness/direction are applied when the  |
+        | device appears later                              |
+        \*-------------------------------------------------*/
+        EffectManager::Get()->SetUnresolvedZones(effect, unresolved_zones);
     }
     else
     {

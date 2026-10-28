@@ -36,6 +36,7 @@ public:
 
     std::vector<ControllerZone*> GetSelection();
 
+    void ApplyBrightnessAndReverse(std::vector<ControllerZone*>);
     void ApplySelection(std::vector<ControllerZone*>);
 
 signals:

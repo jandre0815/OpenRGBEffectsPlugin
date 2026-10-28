@@ -230,6 +230,34 @@ std::vector<ControllerZone*> DeviceListItem::GetSelection()
     return selection;
 }
 
+void DeviceListItem::ApplyBrightnessAndReverse(std::vector<ControllerZone*> selection)
+{
+    for(ControllerZone* controller_zone : selection)
+    {
+        if(controller != controller_zone->controller)
+        {
+            continue;
+        }
+
+        if(single_zone)
+        {
+            ui->reverse->setChecked(controller_zone->reverse);
+            ui->brightness->setValue(controller_zone->self_brightness);
+        }
+        else
+        {
+            for(ZoneListItem* zone_list_item: zone_items)
+            {
+                if(zone_list_item->GetControllerZone() == controller_zone)
+                {
+                    zone_list_item->SetReverseChecked(controller_zone->reverse);
+                    zone_list_item->SetBrightness(controller_zone->self_brightness);
+                }
+            }
+        }
+    }
+}
+
 void DeviceListItem::ApplySelection(std::vector<ControllerZone*> selection)
 {
     // Reset checkboxes
