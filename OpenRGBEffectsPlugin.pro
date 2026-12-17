@@ -335,6 +335,7 @@ SOURCES +=                                                                      
     Effects/CustomMarquee/CustomMarquee.cpp                                                     \
     Effects/DoubleRotatingRainbow/DoubleRotatingRainbow.cpp                                     \
     Effects/Fill/Fill.cpp                                                                       \
+    Effects/Fire/Fire.cpp                                                                       \
     Effects/FractalMotion/FractalMotion.cpp                                                     \
     Effects/GifPlayer/GifPlayer.cpp                                                             \
     Effects/GradientWave/GradientWave.cpp                                                       \
@@ -407,6 +408,7 @@ HEADERS +=                                                                      
     Effects/CustomMarquee/CustomMarquee.h                                                       \
     Effects/DoubleRotatingRainbow/DoubleRotatingRainbow.h                                       \
     Effects/Fill/Fill.h                                                                         \
+    Effects/Fire/Fire.h                                                                         \
     Effects/FractalMotion/FractalMotion.h                                                       \
     Effects/GifPlayer/GifPlayer.h                                                               \
     Effects/GradientWave/GradientWave.h                                                         \
@@ -478,6 +480,7 @@ FORMS +=                                                                        
     Effects/CustomMarquee/CustomMarquee.ui                                                      \
     Effects/DoubleRotatingRainbow/DoubleRotatingRainbow.ui                                      \
     Effects/Fill/Fill.ui                                                                        \
+    Effects/Fire/Fire.ui                                                                        \
     Effects/FractalMotion/FractalMotion.ui                                                      \
     Effects/GifPlayer/GifPlayer.ui                                                              \
     Effects/Hypnotoad/Hypnotoad.ui                                                              \
